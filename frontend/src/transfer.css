@@ -283,11 +283,20 @@ main:has(> .transferPage) {
   gap: 10px;
   margin-top: 12px;
 }
-.connected textarea,
-.connected .attachment {
-  min-height: 54px;
+.connected textarea {
   height: 60px;
   max-height: 130px;
+}
+.connected .attachment {
+  line-height: 1.35;
+}
+.connected .attachment span {
+  max-height: 7em;
+  overflow-y: auto;
+}
+.connected textarea,
+.connected .attachment {
+  min-height: 60px;
   flex: 1;
   min-width: 0;
   resize: none;
@@ -480,4 +489,70 @@ main:has(> .transferPage) {
   .roomHeading .changeName {
     font-size: 12px;
   }
+}
+
+.sharedFile {
+  display: flex;
+  align-items: center;
+}
+.sharedFile button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.sharedFile button[title] {
+  width: auto;
+}
+.bubble .viewFile {
+  padding: 6px 10px;
+  gap: 6px;
+  font-size: 14px;
+  margin-right: 6px;
+}
+dialog:has(.previewMedia) {
+  width: min(780px, 94vw);
+}
+.previewMedia {
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border-radius: 12px;
+  overflow: auto;
+  min-height: 120px;
+  max-height: 65dvh;
+  margin: 14px 0;
+}
+.previewMedia img,
+.previewMedia video {
+  max-width: 100%;
+  max-height: 65dvh;
+  display: block;
+}
+.previewMedia audio {
+  width: min(460px, 95%);
+}
+.previewMedia pre {
+  width: 100%;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  margin: 0;
+}
+.previewCaption {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.previewCaption span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1 1 150px;
+  font-weight: 600;
+}
+.previewCaption small {
+  display: block;
+  font-weight: 400;
+}
+.previewCaption a {
+  font-size: 14px;
+  padding: 10px 14px;
 }

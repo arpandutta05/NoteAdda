@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   Send,
   Download,
+  Eye,
   Users,
   Copy,
   Paperclip,
@@ -18,7 +19,7 @@ import {
   FolderOpen,
   ArrowLeftRight,
 } from "lucide-react";
-import { deviceOnly, ServiceNotice, api, Icon } from "./ui";
+import { deviceOnly, ServiceNotice, api, Icon, Modal } from "./ui";
 import "./transfer.css";
 const hosted =
   import.meta.env.VITE_API_URL === "/api" && location.pathname !== "/nearby";
@@ -488,6 +489,99 @@ export default function Transfer() {
     </div>
   );
 }
+
+const formats = new Map(
+  Object.entries({
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp",
+    gif: "image/gif",
+    avif: "image/avif",
+    mp4: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    ogg: "audio/ogg",
+    m4a: "audio/mp4",
+    txt: "text/plain",
+    md: "text/plain",
+    csv: "text/plain",
+    json: "text/plain",
+    log: "text/plain",
+  }),
+);
+function format(item) {
+  return formats.get(item.name.split(".").pop().toLowerCase());
+}
+function FilePreview({ room, item, close }) {
+  const [source, setSource] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const mime = format(item);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    let url;
+    async function load() {
+      const { ticket } = await post("download", { id: item.id }, room, {
+        signal,
+      });
+      const blob = await api.get(root + "download/" + ticket, {
+        signal,
+        responseType: "blob",
+        silent: true,
+        timeout: 0,
+      });
+      if (signal.aborted) return;
+      if (blob.size !== item.size) throw Error("Incomplete file");
+      url = URL.createObjectURL(blob.slice(0, blob.size, mime));
+      const text = mime === "text/plain" ? await blob.text() : null;
+      if (!signal.aborted) setSource({ url, text });
+    }
+    load().catch(() => {
+      if (!signal.aborted) setFailed(true);
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [room, item.id, item.size, mime]);
+  const media = { src: source?.url, onError: () => setFailed(true) };
+  return (
+    <Modal label="File preview" close={close}>
+      <div className="previewMedia">
+        {failed ? (
+          <p role="alert">
+            Preview unavailable. Close this window and try Download.
+          </p>
+        ) : !source ? (
+          <p role="status">Loading preview...</p>
+        ) : mime.startsWith("image/") ? (
+          <img {...media} alt={item.name} />
+        ) : mime.startsWith("audio/") ? (
+          <audio {...media} controls />
+        ) : mime.startsWith("video/") ? (
+          <video {...media} controls playsInline />
+        ) : (
+          <pre>{source.text}</pre>
+        )}
+      </div>
+      <div className="row previewCaption">
+        <span>
+          {item.name}
+          <small>{size(item.size)}</small>
+        </span>
+        {source && (
+          <a className="primary" download={item.name} href={source.url}>
+            <Download size={16} />
+            Download
+          </a>
+        )}
+      </div>
+    </Modal>
+  );
+}
 function mergeItems(previous, incoming) {
   const byId = new Map(previous.map((item) => [item.id, item]));
   for (const item of incoming) byId.set(item.id, item);
@@ -504,6 +598,7 @@ function Room({
   notify,
   children,
 }) {
+  const [preview, setPreview] = useState(null);
   const [items, I] = useState([]),
     [names, setNames] = useState({}),
     [draft, setDraft] = useState(null),
@@ -591,6 +686,13 @@ function Room({
 
   return (
     <>
+      {preview && (
+        <FilePreview
+          room={room}
+          item={preview}
+          close={() => setPreview(null)}
+        />
+      )}
       <div className="roomHeading">
         <div>
           <h1>Transfer room</h1>
@@ -730,6 +832,16 @@ function Room({
                       onClick={() => copy(item.body)}
                     />
                   )}
+                  {item.body === undefined && format(item) && (
+                    <button
+                      className="viewFile"
+                      aria-label={"View " + item.name}
+                      onClick={() => setPreview(item)}
+                    >
+                      <Eye size={17} />
+                      View
+                    </button>
+                  )}
                   <Icon
                     label={"Download " + item.name}
                     icon={Download}
@@ -776,16 +888,25 @@ function Room({
           <div className="fileList">
             {files.length ? (
               files.map((f) => (
-                <button key={f.id} onClick={() => run(() => download(f))}>
-                  <FileText size={17} />
-                  <span>
-                    {f.name}
-                    <small>
-                      {size(f.size)} / {label(f.author)}
-                    </small>
-                  </span>
-                  <Download size={16} />
-                </button>
+                <div className="sharedFile" key={f.id}>
+                  <button onClick={() => run(() => download(f))}>
+                    <FileText size={17} />
+                    <span>
+                      {f.name}
+                      <small>
+                        {size(f.size)} / {label(f.author)}
+                      </small>
+                    </span>
+                    <Download size={16} />
+                  </button>
+                  {format(f) && (
+                    <Icon
+                      icon={Eye}
+                      label={"Preview " + f.name}
+                      onClick={() => setPreview(f)}
+                    />
+                  )}
+                </div>
               ))
             ) : (
               <small>Files from everyone will appear here.</small>
