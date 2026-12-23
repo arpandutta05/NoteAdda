@@ -150,7 +150,7 @@ async function backup() {
     notes.push(...data.items);
     if (!data.more) break;
   }
-  download("folio.json", JSON.stringify(notes, null, 2));
+  download("noteadda.json", JSON.stringify(notes, null, 2));
 }
 export function Settings({ user, set }) {
   const navigate = useNavigate();

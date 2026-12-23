@@ -286,7 +286,7 @@ export default function Transfer() {
     <div className="transferPage">
       {nearby && (
         <small>
-          NoteFolio · Trusted Wi-Fi only. HTTP is unencrypted. Avoid sensitive
+          NoteAdda · Trusted Wi-Fi only. HTTP is unencrypted. Avoid sensitive
           files.
         </small>
       )}

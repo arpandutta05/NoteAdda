@@ -8,3 +8,5 @@ coverage/
 .local-db/
 
 .transfers/
+
+.vercel/

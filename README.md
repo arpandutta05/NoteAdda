@@ -1,6 +1,8 @@
-# NoteFolio · Notepad
+# NoteAdda · Notepad
 
-NoteFolio is a React and Express notebook backed by MongoDB. Register for a private workspace, write with the Tiptap editor, and organize notes with categories, tags, pins, favorites, archive and trash. Explore lists explicitly published writing. Unlisted links work without an account.
+NoteAdda is a React and Express notebook backed by MongoDB. Register for a private workspace, write with the Tiptap editor, and organize notes with categories, tags, pins, favorites, archive and trash. Explore lists explicitly published writing. Unlisted links work without an account.
+
+On a public frontend without VITE_API_URL, NoteAdda runs in device-only mode with browser storage and read-only snapshot sharing. Accounts, public feeds and transfer rooms need a separately hosted API.
 
 ## Run in VS Code
 

@@ -1,9 +1,14 @@
 import React, { useEffect, useRef } from "react";
 import axios from "axios";
 import { X } from "lucide-react";
+export const deviceOnly =
+  !import.meta.env.VITE_API_URL &&
+  !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+  location.pathname !== "/nearby";
 export const api = axios.create({
-  baseURL:
-    location.pathname === "/nearby"
+  baseURL: deviceOnly
+    ? "/api"
+    : location.pathname === "/nearby"
       ? "/api"
       : import.meta.env.VITE_API_URL || "http://localhost:5000/api",
   withCredentials: true,

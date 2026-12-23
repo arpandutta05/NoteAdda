@@ -19,7 +19,7 @@ import {
   Pin,
   Feather,
 } from "lucide-react";
-import { api, Icon, Modal } from "./ui";
+import { deviceOnly, api, Icon, Modal } from "./ui";
 import { Auth, Settings } from "./Account";
 import { SnapshotReader } from "./components/ShareNote";
 import NoteList, { Reader } from "./components/NoteList";
@@ -55,7 +55,11 @@ function Home({ user }) {
               {user ? "Open workspace" : "Write without login"}{" "}
               <ArrowRight size={19} />
             </Link>
-            <Link to="/transfer">Send text or files</Link>
+            {deviceOnly ? (
+              <Link to="/about">About NoteAdda</Link>
+            ) : (
+              <Link to="/transfer">Send text or files</Link>
+            )}
           </div>
         </div>
         <div className="preview" aria-label="Example notes">
@@ -94,7 +98,13 @@ function Home({ user }) {
       </section>
       <section className="features">
         {[
-          [LockKeyhole, "Private by default", "Only you can open a new note."],
+          [
+            LockKeyhole,
+            "Private by default",
+            deviceOnly
+              ? "Notes stay in this browser until shared."
+              : "Only you can open a new note.",
+          ],
           [
             Tags,
             "Find your way back",
@@ -103,7 +113,9 @@ function Home({ user }) {
           [
             Share2,
             "Share on your terms",
-            "Send a link or publish for everyone.",
+            deviceOnly
+              ? "Send a snapshot or a text copy."
+              : "Send a link or publish for everyone.",
           ],
         ].map(([I, t, d]) => (
           <div key={t}>
@@ -120,8 +132,8 @@ function Home({ user }) {
 }
 const pages = {
   about: [
-    "About NoteFolio",
-    "NoteFolio is a personal notebook for drafts, lists and public writing. Your notes start private. Explore brings together writing people choose to publish.",
+    "About NoteAdda",
+    "NoteAdda is a personal notebook for drafts, lists and public writing. Your notes start private. Explore brings together writing people choose to publish.",
   ],
   privacy: [
     "Privacy policy",
@@ -129,7 +141,7 @@ const pages = {
   ],
   terms: [
     "Terms and conditions",
-    "You retain ownership of your writing. Only upload content you have permission to store and share. Do not misuse accounts, distribute harmful material or interfere with the service. By sharing a note you authorize NoteFolio to display it to the selected audience. Keep independent backups of important writing.",
+    "You retain ownership of your writing. Only upload content you have permission to store and share. Do not misuse accounts, distribute harmful material or interfere with the service. By sharing a note you authorize NoteAdda to display it to the selected audience. Keep independent backups of important writing.",
   ],
   unauthorized: [
     "Sign in required",
@@ -149,10 +161,12 @@ export default function App() {
     window.addEventListener("expired", expired);
     window.addEventListener("toast", tell);
     window.addEventListener("confirmAction", confirm);
-    api
-      .get("/auth/me")
-      .then(set)
-      .catch(() => set(null));
+    if (deviceOnly) set(null);
+    else
+      api
+        .get("/auth/me")
+        .then(set)
+        .catch(() => set(null));
     return () => {
       window.removeEventListener("expired", expired);
       window.removeEventListener("toast", tell);
@@ -197,15 +211,19 @@ export default function App() {
         <nav aria-label="Main">
           <Link className="brand" to="/">
             <NotebookPen />
-            NoteFolio
+            NoteAdda
           </Link>
           <div className="navPill">
             <NavLink to="/device">Device</NavLink>
-            <NavLink to="/transfer">Transfer</NavLink>
-            <NavLink className="wide" to="/explore">
-              Explore
-            </NavLink>
-            <NavLink className="wide" to="/about">
+            {!deviceOnly && (
+              <>
+                <NavLink to="/transfer">Transfer</NavLink>
+                <NavLink className="wide" to="/explore">
+                  Explore
+                </NavLink>
+              </>
+            )}
+            <NavLink className={deviceOnly ? "" : "wide"} to="/about">
               About
             </NavLink>
           </div>
@@ -215,7 +233,7 @@ export default function App() {
               icon={theme === "dark" ? Sun : Moon}
               onClick={toggle}
             />
-            {user ? (
+            {deviceOnly ? null : user ? (
               <>
                 <Link to="/notes">Notes</Link>
                 <Link to="/settings" className="avatar" title="Settings">
@@ -240,30 +258,36 @@ export default function App() {
       <main key={path}>
         <Routes>
           <Route path="/" element={<Home user={user} />} />
-          {["login", "register"].map((x) => (
-            <Route
-              key={x}
-              path={"/" + x}
-              element={
-                user ? (
-                  <Navigate to="/notes" replace />
-                ) : (
-                  <Auth register={x === "register"} set={set} />
-                )
-              }
-            />
-          ))}
-          <Route path="/notes" element={guard(<NoteList user={user} />)} />
-          <Route
-            path="/settings"
-            element={guard(<Settings user={user} set={set} />)}
-          />
-          <Route path="/device" element={<NoteList user={deviceUser} />} />
-          <Route path="/transfer" element={<Transfer />} />
-          <Route path="/explore" element={<NoteList />} />
-          <Route path="/u/:username" element={<NoteList />} />
+          {!deviceOnly && (
+            <>
+              {["login", "register"].map((x) => (
+                <Route
+                  key={x}
+                  path={"/" + x}
+                  element={
+                    user ? (
+                      <Navigate to="/notes" replace />
+                    ) : (
+                      <Auth register={x === "register"} set={set} />
+                    )
+                  }
+                />
+              ))}
+              <Route path="/notes" element={guard(<NoteList user={user} />)} />
+              <Route
+                path="/settings"
+                element={guard(<Settings user={user} set={set} />)}
+              />
+
+              <Route path="/transfer" element={<Transfer />} />
+              <Route path="/explore" element={<NoteList />} />
+              <Route path="/u/:username" element={<NoteList />} />
+
+              <Route path="/s/:id" element={<Reader />} />
+            </>
+          )}
           <Route path="/shared" element={<SnapshotReader />} />
-          <Route path="/s/:id" element={<Reader />} />
+          <Route path="/device" element={<NoteList user={deviceUser} />} />
           {Object.entries(pages).map(([k, [t, d]]) => (
             <Route
               key={k}
@@ -271,8 +295,14 @@ export default function App() {
               element={
                 <section className="panel">
                   <h2>{t}</h2>
-                  <p>{d}</p>
-                  {k === "unauthorized" ? (
+                  <p>
+                    {deviceOnly && k === "privacy"
+                      ? "Notes are stored in this browser profile. Anyone using the profile can read them. Clearing site data removes them. A snapshot link contains a copy that anyone with the link can read and forward. It cannot be revoked."
+                      : deviceOnly && k === "about"
+                        ? "Write and organize sticky notes in this browser. Share a read-only snapshot or send a copy as text. Accounts and transfer rooms require a connected server."
+                        : d}
+                  </p>
+                  {k === "unauthorized" && !deviceOnly ? (
                     <Link to="/login">Log in</Link>
                   ) : (
                     <Credit />
@@ -294,7 +324,7 @@ export default function App() {
       </main>
       <footer>
         <Credit />
-        <Link to="/explore">Explore</Link>
+        {!deviceOnly && <Link to="/explore">Explore</Link>}
         <Link to="/about">About</Link>
         <Link to="/privacy">Privacy</Link>
         <Link to="/terms">Terms</Link>
