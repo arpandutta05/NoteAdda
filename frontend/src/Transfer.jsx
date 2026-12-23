@@ -18,7 +18,7 @@ import {
   FolderOpen,
   ArrowLeftRight,
 } from "lucide-react";
-import { api, Icon } from "./ui";
+import { deviceOnly, ServiceNotice, api, Icon } from "./ui";
 import "./transfer.css";
 const root = "/transfers/",
   storage = "notefolio:room:" + location.pathname,
@@ -194,6 +194,7 @@ export default function Transfer() {
     }
   }
   useEffect(() => {
+    if (deviceOnly) return;
     const id =
       crypto.randomUUID?.() ||
       "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
@@ -226,7 +227,7 @@ export default function Transfer() {
     T("");
   }
   async function run(fn) {
-    if (busy) return;
+    if (busy || deviceOnly) return;
     B(true);
     M("");
     try {
@@ -319,12 +320,16 @@ export default function Transfer() {
                 receive.
               </p>
             </div>
-            <small className="online">
-              <Users size={16} />
-              {others === null
-                ? "Connecting…"
-                : others + " other active " + (others === 1 ? "tab" : "tabs")}
-            </small>
+            {deviceOnly ? (
+              <ServiceNotice feature="Transfer rooms are" />
+            ) : (
+              <small className="online">
+                <Users size={16} />
+                {others === null
+                  ? "Connecting…"
+                  : others + " other active " + (others === 1 ? "tab" : "tabs")}
+              </small>
+            )}
           </div>
           {hosts().length > 0 && (
             <div className="tools">
@@ -340,7 +345,7 @@ export default function Transfer() {
               ))}
             </div>
           )}
-          <div className="lobby">
+          <fieldset className="lobby" disabled={deviceOnly}>
             <section className="startRoom">
               <span className="roomBadge">
                 <FileUp />
@@ -382,7 +387,7 @@ export default function Transfer() {
                 </button>
               </form>
             </section>
-          </div>
+          </fieldset>
           <div className="roomFacts">
             <div>
               <InfinityIcon />

@@ -55,11 +55,7 @@ function Home({ user }) {
               {user ? "Open workspace" : "Write without login"}{" "}
               <ArrowRight size={19} />
             </Link>
-            {deviceOnly ? (
-              <Link to="/about">About NoteAdda</Link>
-            ) : (
-              <Link to="/transfer">Send text or files</Link>
-            )}
+            <Link to="/transfer">Send text or files</Link>
           </div>
         </div>
         <div className="preview" aria-label="Example notes">
@@ -215,15 +211,13 @@ export default function App() {
           </Link>
           <div className="navPill">
             <NavLink to="/device">Device</NavLink>
-            {!deviceOnly && (
-              <>
-                <NavLink to="/transfer">Transfer</NavLink>
-                <NavLink className="wide" to="/explore">
-                  Explore
-                </NavLink>
-              </>
-            )}
-            <NavLink className={deviceOnly ? "" : "wide"} to="/about">
+            <>
+              <NavLink to="/transfer">Transfer</NavLink>
+              <NavLink className="wide" to="/explore">
+                Explore
+              </NavLink>
+            </>
+            <NavLink className="wide" to="/about">
               About
             </NavLink>
           </div>
@@ -233,7 +227,7 @@ export default function App() {
               icon={theme === "dark" ? Sun : Moon}
               onClick={toggle}
             />
-            {deviceOnly ? null : user ? (
+            {user ? (
               <>
                 <Link to="/notes">Notes</Link>
                 <Link to="/settings" className="avatar" title="Settings">
@@ -258,34 +252,32 @@ export default function App() {
       <main key={path}>
         <Routes>
           <Route path="/" element={<Home user={user} />} />
-          {!deviceOnly && (
-            <>
-              {["login", "register"].map((x) => (
-                <Route
-                  key={x}
-                  path={"/" + x}
-                  element={
-                    user ? (
-                      <Navigate to="/notes" replace />
-                    ) : (
-                      <Auth register={x === "register"} set={set} />
-                    )
-                  }
-                />
-              ))}
-              <Route path="/notes" element={guard(<NoteList user={user} />)} />
+          <>
+            {["login", "register"].map((x) => (
               <Route
-                path="/settings"
-                element={guard(<Settings user={user} set={set} />)}
+                key={x}
+                path={"/" + x}
+                element={
+                  user ? (
+                    <Navigate to="/notes" replace />
+                  ) : (
+                    <Auth register={x === "register"} set={set} />
+                  )
+                }
               />
+            ))}
+            <Route path="/notes" element={guard(<NoteList user={user} />)} />
+            <Route
+              path="/settings"
+              element={guard(<Settings user={user} set={set} />)}
+            />
 
-              <Route path="/transfer" element={<Transfer />} />
-              <Route path="/explore" element={<NoteList />} />
-              <Route path="/u/:username" element={<NoteList />} />
+            <Route path="/transfer" element={<Transfer />} />
+            <Route path="/explore" element={<NoteList />} />
+            <Route path="/u/:username" element={<NoteList />} />
 
-              <Route path="/s/:id" element={<Reader />} />
-            </>
-          )}
+            <Route path="/s/:id" element={<Reader />} />
+          </>
           <Route path="/shared" element={<SnapshotReader />} />
           <Route path="/device" element={<NoteList user={deviceUser} />} />
           {Object.entries(pages).map(([k, [t, d]]) => (
@@ -302,7 +294,7 @@ export default function App() {
                         ? "Write and organize sticky notes in this browser. Share a read-only snapshot or send a copy as text. Accounts and transfer rooms require a connected server."
                         : d}
                   </p>
-                  {k === "unauthorized" && !deviceOnly ? (
+                  {k === "unauthorized" ? (
                     <Link to="/login">Log in</Link>
                   ) : (
                     <Credit />
@@ -324,7 +316,7 @@ export default function App() {
       </main>
       <footer>
         <Credit />
-        {!deviceOnly && <Link to="/explore">Explore</Link>}
+        <Link to="/explore">Explore</Link>
         <Link to="/about">About</Link>
         <Link to="/privacy">Privacy</Link>
         <Link to="/terms">Terms</Link>

@@ -5,6 +5,14 @@ export const deviceOnly =
   !import.meta.env.VITE_API_URL &&
   !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
   location.pathname !== "/nearby";
+export function ServiceNotice({ feature }) {
+  return (
+    <div role="status" className="serviceNotice">
+      {feature} unavailable here because this site isn't connected to its
+      server. <a href="/device">Open device notes</a>
+    </div>
+  );
+}
 export const api = axios.create({
   baseURL: deviceOnly
     ? "/api"

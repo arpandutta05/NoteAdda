@@ -23,6 +23,8 @@ import DOMPurify from "dompurify";
 import { deviceApi } from "../device";
 import {
   colors,
+  deviceOnly,
+  ServiceNotice,
   api as cloudApi,
   Icon,
   toast,
@@ -42,11 +44,13 @@ export function Reader() {
   const { id } = useParams();
   const [note, N] = useState();
   useEffect(() => {
+    if (deviceOnly) return;
     cloudApi
       .get("/public/notes/" + id)
       .then(N)
       .catch(() => N(null));
   }, [id]);
+  if (deviceOnly) return <ServiceNotice feature="Shared account notes are" />;
   if (!note)
     return note === null ? (
       <h2>This note is unavailable.</h2>
@@ -111,6 +115,7 @@ export default function NoteList({ user }) {
   }, [user, tick]);
   useEffect(() => {
     let active = true;
+    if (deviceOnly && !user) return;
     const timer = setTimeout(
       () => {
         R(undefined);
@@ -191,6 +196,13 @@ export default function NoteList({ user }) {
       content: "<p>" + p.innerHTML.replace(/\r?\n/g, "<br>") + "</p>",
     });
   }
+  if (deviceOnly && !user)
+    return (
+      <section className="feed">
+        <h2>{username ? "@" + username : "Public notes"}</h2>
+        <ServiceNotice feature="Public notes are" />
+      </section>
+    );
   function actions(n) {
     const path = "/notes/" + n._id;
     const change = (data, url = "") =>

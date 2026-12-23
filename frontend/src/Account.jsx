@@ -1,7 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
-import { api, toast, Icon, confirmAction, download, Swatches } from "./ui";
+import {
+  deviceOnly,
+  ServiceNotice,
+  api,
+  toast,
+  Icon,
+  confirmAction,
+  download,
+  Swatches,
+} from "./ui";
 function Password({ label = "Password", name = "password", onChange }) {
   const [show, toggle] = useState(false);
   return (
@@ -38,7 +47,7 @@ export function Auth({ register, set }) {
     [status, S] = useState(""),
     [busy, B] = useState(false);
   useEffect(() => {
-    if (!register || !name) return;
+    if (deviceOnly || !register || !name) return;
     if (!/^\w{3,30}$/.test(name)) {
       S("Use 3–30 letters, numbers or underscores");
       return;
@@ -60,6 +69,7 @@ export function Auth({ register, set }) {
   const title = register ? "Create account" : "Log in";
   async function submit(e) {
     e.preventDefault();
+    if (deviceOnly) return;
     B(true);
     const f = new FormData(e.currentTarget);
     try {
@@ -79,64 +89,67 @@ export function Auth({ register, set }) {
   return (
     <form className="panel" onSubmit={submit}>
       <h2>{title}</h2>
-      <label>
-        Username
-        <input
-          autoComplete="username"
-          required
-          pattern="[a-zA-Z0-9_]{3,30}"
-          value={name}
-          onChange={(e) => {
-            N(e.target.value);
-            S("");
-          }}
+      {deviceOnly && <ServiceNotice feature="Accounts are" />}
+      <fieldset className="authFields" disabled={deviceOnly}>
+        <label>
+          Username
+          <input
+            autoComplete="username"
+            required
+            pattern="[a-zA-Z0-9_]{3,30}"
+            value={name}
+            onChange={(e) => {
+              N(e.target.value);
+              S("");
+            }}
+          />
+        </label>
+        <small aria-live="polite">{status}</small>
+        {register && (
+          <label>
+            Email (optional)
+            <input type="email" name="email" />
+          </label>
+        )}
+        <Password
+          name={register ? "password" : "current"}
+          onChange={(e) => P(e.target.value)}
         />
-      </label>
-      <small aria-live="polite">{status}</small>
-      {register && (
-        <label>
-          Email (optional)
-          <input type="email" name="email" />
-        </label>
-      )}
-      <Password
-        name={register ? "password" : "current"}
-        onChange={(e) => P(e.target.value)}
-      />
-      {register ? (
-        <>
-          <meter
-            min="0"
-            max="4"
-            value={
-              Number(pass.length >= 10) +
-              Number(pass.length >= 15) +
-              Number(/\d/.test(pass)) +
-              Number(/[^a-z0-9]/i.test(pass))
-            }
-            aria-label="Password strength"
-          />
-          <small>10 characters minimum, up to 72 bytes</small>
-          <Password
-            label="Confirm password"
-            name="confirm"
-            onChange={(e) => A(e.target.value)}
-          />
-          {again && again !== pass && <small>Passwords differ</small>}
-        </>
-      ) : (
-        <label>
-          <input type="checkbox" name="remember" /> Remember me for 30 days
-        </label>
-      )}
-      <button
-        className="primary"
-        disabled={
-          busy || (register && (again !== pass || status !== "Available"))
-        }
-      >
-        {title}
-      </button>
+        {register ? (
+          <>
+            <meter
+              min="0"
+              max="4"
+              value={
+                Number(pass.length >= 10) +
+                Number(pass.length >= 15) +
+                Number(/\d/.test(pass)) +
+                Number(/[^a-z0-9]/i.test(pass))
+              }
+              aria-label="Password strength"
+            />
+            <small>10 characters minimum, up to 72 bytes</small>
+            <Password
+              label="Confirm password"
+              name="confirm"
+              onChange={(e) => A(e.target.value)}
+            />
+            {again && again !== pass && <small>Passwords differ</small>}
+          </>
+        ) : (
+          <label>
+            <input type="checkbox" name="remember" /> Remember me for 30 days
+          </label>
+        )}
+        <button
+          className="primary"
+          disabled={
+            busy || (register && (again !== pass || status !== "Available"))
+          }
+        >
+          {title}
+        </button>
+      </fieldset>
       <Link to={register ? "/login" : "/register"}>
         {register ? "Already registered? Log in" : "Create an account"}
       </Link>

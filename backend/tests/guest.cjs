@@ -31,7 +31,7 @@ async function run() {
         .click();
       await a.getByText("Saved", { exact: true }).waitFor();
       await a.reload();
-      await a.getByText("Browser only").waitFor();
+      await a.getByText("Browser only", { exact: true }).waitFor();
       await a.getByRole("button", { name: "Share note" }).click();
       const href = await a.getByText("WhatsApp").getAttribute("href");
       assert.equal(
