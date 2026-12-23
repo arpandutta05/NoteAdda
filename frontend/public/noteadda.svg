@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>NoteAdda</title>
+  <path fill="#c34125" d="M13 2h22a12 12 0 0 1 12 12v17a12 12 0 0 1-12 12H20L9 48v-6A12 12 0 0 1 1 31V14A12 12 0 0 1 13 2Z"/>
+  <path fill="#ffcf83" d="M11 14h7v15q0 6-7 6zm19 2q0-6 7-6v21h-7z"/>
+  <path fill="#fffaf0" d="M11 14q0-4 4-4h3l19 21q0 4-4 4h-3L11 14Z"/>
+</svg>

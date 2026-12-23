@@ -8,7 +8,6 @@ import {
   useLocation,
 } from "react-router-dom";
 import {
-  NotebookPen,
   Moon,
   Sun,
   ArrowRight,
@@ -28,8 +27,7 @@ import Transfer from "./Transfer";
 function Credit() {
   return (
     <span>
-      Built by <a href="https://arpandutta.vercel.app">Arpan Dutta</a> ·{" "}
-      <a href="https://github.com/arpandutta05">GitHub</a>
+      Built by <a href="https://arpandutta.vercel.app">Arpan Dutta</a>
     </span>
   );
 }
@@ -206,7 +204,7 @@ export default function App() {
       <header>
         <nav aria-label="Main">
           <Link className="brand" to="/">
-            <NotebookPen />
+            <img src="/noteadda.svg" alt="" />
             NoteAdda
           </Link>
           <div className="navPill">
@@ -230,7 +228,12 @@ export default function App() {
             {user ? (
               <>
                 <Link to="/notes">Notes</Link>
-                <Link to="/settings" className="avatar" title="Settings">
+                <Link
+                  to="/settings"
+                  state={{ from: path !== "/settings" }}
+                  className="avatar"
+                  title="Settings"
+                >
                   {user.avatar ? (
                     <img src={user.avatar} alt="Settings" />
                   ) : (

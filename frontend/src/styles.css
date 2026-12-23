@@ -142,7 +142,6 @@ button:disabled {
   letter-spacing: -1.5px;
   margin-right: 24px;
 }
-.brand svg,
 .avatar {
   display: grid;
   place-items: center;
@@ -703,10 +702,9 @@ li[data-type="taskItem"] {
   .brand {
     font-size: 21px;
   }
-  .brand svg {
+  .brand img {
     width: 30px;
     height: 30px;
-    padding: 5px;
   }
   .brand {
     gap: 4px;
@@ -1172,7 +1170,7 @@ nav .brand {
   font-size: 23px;
   justify-self: start;
 }
-nav .brand svg {
+nav .brand img {
   width: 35px;
   height: 35px;
 }
@@ -1365,7 +1363,7 @@ footer {
     font-size: 0;
     gap: 0;
   }
-  nav .brand svg {
+  nav .brand img {
     width: 32px;
     height: 32px;
   }

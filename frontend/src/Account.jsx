@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, X } from "lucide-react";
 import {
   deviceOnly,
   ServiceNotice,
@@ -167,6 +167,7 @@ async function backup() {
 }
 export function Settings({ user, set }) {
   const navigate = useNavigate();
+  const fromApp = useLocation().state?.from;
   const [prefs, U] = useState(user.preferences),
     [avatar, V] = useState(user.avatar || "");
   function leave() {
@@ -195,7 +196,17 @@ export function Settings({ user, set }) {
   return (
     <section className="panel">
       <div className="row">
-        <h2>@{user.username}</h2>
+        <h2 style={{ overflowWrap: "anywhere" }}>@{user.username}</h2>
+        <Icon
+          label="Close profile"
+          icon={X}
+          onClick={() =>
+            fromApp ? navigate(-1) : navigate("/notes", { replace: true })
+          }
+        />
+      </div>
+      <div className="row tools">
+        <Link to={"/u/" + user.username}>My public notes</Link>
         <button
           onClick={() =>
             api
@@ -207,7 +218,6 @@ export function Settings({ user, set }) {
           Log out everywhere
         </button>
       </div>
-      <Link to={"/u/" + user.username}>My public notes</Link>
       <form onSubmit={(e) => save(e).catch(() => {})}>
         <label>
           Display name
