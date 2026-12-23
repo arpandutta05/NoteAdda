@@ -93,20 +93,34 @@ async function run() {
     await b.goto(origin + "/transfer");
     await b.getByLabel("Room code").fill(code);
     await b.getByRole("button", { name: "Join room" }).click();
-    await b.getByLabel("Message", { exact: true }).fill("Group check");
-    await b.getByText("Send", { exact: true }).click();
+    const box = b.getByLabel("Message", { exact: true });
+    await box.fill("Group");
+    await box.press("Shift+Enter");
+    await box.pressSequentially("check");
+    assert.equal(await box.inputValue(), "Group\ncheck");
+    await box.press("Enter");
     await a.getByText("Group check", { exact: true }).waitFor();
+    let interrupted = false;
+    await a.route("**/api/transfers/upload", async (route) => {
+      if (!interrupted && route.request().headers()["x-final"] === "1") {
+        const response = await route.fetch();
+        assert.equal(response.status(), 201);
+        interrupted = true;
+        return route.abort("failed");
+      }
+      return route.continue();
+    });
     const bytes = Buffer.alloc(5 * 1024 * 1024, 43);
-    await a
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "roundtrip.bin",
-        mimeType: "application/octet-stream",
-        buffer: bytes,
-      });
+    await a.locator("input[type=file]").setInputFiles({
+      name: "roundtrip.bin",
+      mimeType: "application/octet-stream",
+      buffer: bytes,
+    });
     await a.getByText("Send", { exact: true }).click();
     const control = b.getByLabel("Download roundtrip.bin");
     await control.waitFor({ timeout: 60000 });
+    await a.getByLabel("Message", { exact: true }).waitFor({ timeout: 60000 });
+    assert.ok(interrupted);
     const [file] = await Promise.all([
       b.waitForEvent("download", { timeout: 60000 }),
       control.click(),
@@ -116,6 +130,7 @@ async function run() {
         .readFileSync(await file.path())
         .equals(bytes),
     );
+    assert.equal(await control.count(), 1);
     console.log("Guest message and 5 MiB file round trip passed");
   } finally {
     try {

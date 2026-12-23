@@ -175,8 +175,6 @@ r.post(
   "/upload",
   express.raw({ type: "application/octet-stream", limit: "4mb" }),
   async (req, res) => {
-    const room = (await read(req.pathKey))?.value;
-    const member = req.verify(room);
     if (!Buffer.isBuffer(req.body)) fail(400, "Expected a file");
     let filename;
     try {
@@ -198,22 +196,53 @@ r.post(
     const index = z.coerce.number().int().min(0).parse(req.get("X-Part"));
     const last = req.get("X-Final") === "1";
     const inline = text && last && !index && req.body.length <= 8192;
-    const prefix = "files/" + room.group + "/" + member.id + "/" + upload + "/";
-    const part = prefix + index;
-    if (!inline)
-      await put(part, req.body, {
-        access: "private",
-        addRandomSuffix: false,
-        contentType: "application/octet-stream",
+    const receipt = (current, m) =>
+      current.items.find((i) => i.author === m.id && i.upload === upload);
+    const reply = ({ id, time }) => ({ id, time });
+    if (inline) {
+      const result = await req.modify((current, m) => {
+        const existing = receipt(current, m);
+        if (existing) return reply(existing);
+        const item = {
+          id: current.items.length + 1,
+          author: m.id,
+          time: Date.now(),
+          name,
+          text,
+          upload,
+          size: req.body.length,
+          body: req.body.toString("utf8"),
+        };
+        current.items.push(item);
+        return reply(item);
       });
+      return res.status(201).json(result);
+    }
+    const room = (await read(req.pathKey))?.value;
+    const member = req.verify(room);
+    const completed = receipt(room, member);
+    if (completed) return res.json(reply(completed));
+    const prefix = "files/" + room.group + "/" + member.id + "/" + upload + "/";
+    if (room.uploads?.[prefix]?.parts.length > index)
+      return res.json({ pending: true });
+    const part = prefix + index + "-" + nonce();
+    await put(part, req.body, {
+      access: "private",
+      addRandomSuffix: false,
+      contentType: "application/octet-stream",
+    });
     try {
       const result = await req.modify((current, m) => {
+        const existing = receipt(current, m);
+        if (existing) return { ...reply(existing), duplicate: true };
         current.uploads ??= {};
         let pending = current.uploads[prefix];
+        if (pending?.parts.length > index)
+          return { pending: true, duplicate: true };
         if (!index) pending = { size: 0, parts: [] };
         if (pending?.parts.length !== index) fail(409, "Upload interrupted");
         pending.size += req.body.length;
-        if (!inline) pending.parts.push(part);
+        pending.parts.push(part);
         if (!last) {
           current.uploads[prefix] = pending;
           return { pending: true };
@@ -227,13 +256,14 @@ r.post(
           name,
           text,
           ...pending,
-          body: inline ? req.body.toString("utf8") : undefined,
+          upload,
         });
-        return { id };
+        return reply(current.items[id - 1]);
       });
+      if (result.duplicate) await del(part);
       res.status(201).json(result);
     } catch (e) {
-      if (!inline) await del(part);
+      if (e.safeStatus === 409 || e.safeStatus === 404) await del(part);
       throw e;
     }
   },

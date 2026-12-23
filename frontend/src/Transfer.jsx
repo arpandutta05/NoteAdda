@@ -89,11 +89,25 @@ function Composer({ room, busy, submit, text, setText, file, setFile }) {
   function choose(f) {
     if (f) {
       setFile(f);
+      input.current.form.focus();
       input.current.value = "";
     }
   }
   return (
     <form
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing)
+          return;
+        if (
+          e.target.tagName !== "TEXTAREA" &&
+          !(file && e.target === e.currentTarget)
+        )
+          return;
+        e.preventDefault();
+        if (!busy && !e.repeat && (file || text.trim()))
+          e.currentTarget.requestSubmit();
+      }}
+      tabIndex={-1}
       className={"composer" + (room ? " connected" : "")}
       onSubmit={(e) => {
         e.preventDefault();
@@ -127,7 +141,7 @@ function Composer({ room, busy, submit, text, setText, file, setFile }) {
         </div>
       ) : (
         <textarea
-          disabled={busy}
+          readOnly={busy}
           aria-label="Message"
           placeholder={
             room
@@ -137,10 +151,7 @@ function Composer({ room, busy, submit, text, setText, file, setFile }) {
           rows={room ? 2 : 4}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter")
-              e.target.form.requestSubmit();
-          }}
+          title="Enter to send, Shift+Enter for a new line"
         />
       )}
       <div className="roomActions">
@@ -173,6 +184,7 @@ export default function Transfer() {
     [message, M] = useState(""),
     [others, O] = useState(null);
   const hostPrefix = storage + ":host:";
+  const [outgoing, setOutgoing] = useState(null);
   const [pending, setPending] = useState(null);
   function hosts() {
     try {
@@ -185,6 +197,7 @@ export default function Transfer() {
     }
   }
   function remember(value) {
+    setOutgoing(null);
     setRoom(value);
     try {
       if (value?.host)
@@ -253,39 +266,77 @@ export default function Transfer() {
       remember(current);
     }
     if (!file && !text.trim()) return;
-    setPending(0);
+    const draft = {
+      author: current.id,
+      time: Date.now(),
+      name: file?.name || "message.txt",
+      size: blob.size,
+      text: !file,
+      body: !file && blob.size <= 8192 ? text : undefined,
+    };
+    setOutgoing(draft);
+    if (file) setPending(0);
+    let receipt;
+
     try {
       const chunkSize = hosted ? 3 * 1024 * 1024 : Math.max(1, blob.size);
       const upload = hosted ? crypto.randomUUID() : "";
       const count = Math.max(1, Math.ceil(blob.size / chunkSize));
       for (let index = 0; index < count; index++) {
         const offset = index * chunkSize;
-        await post(
-          "upload",
-          hosted ? blob.slice(offset, offset + chunkSize) : blob,
-          current,
-          {
-            timeout: 0,
-            onUploadProgress: (e) =>
-              setPending(
-                Math.round((100 * (offset + e.loaded)) / (blob.size || 1)),
-              ),
-            headers: {
-              ...headers(current),
-              ...(hosted
-                ? {
-                    "X-Upload": upload,
-                    "X-Part": String(index),
-                    "X-Final": index === count - 1 ? "1" : "0",
-                  }
-                : {}),
-              "X-Name": encodeURIComponent(file?.name || "message.txt"),
-              "X-Text": file ? "0" : "1",
-              "Content-Type": "application/octet-stream",
+        const transmit = () =>
+          post(
+            "upload",
+            hosted ? blob.slice(offset, offset + chunkSize) : blob,
+            current,
+            {
+              timeout: hosted ? 120000 : 0,
+              onUploadProgress: (e) =>
+                file &&
+                setPending(
+                  Math.round((100 * (offset + e.loaded)) / (blob.size || 1)),
+                ),
+              headers: {
+                ...headers(current),
+                ...(hosted
+                  ? {
+                      "X-Upload": upload,
+                      "X-Part": String(index),
+                      "X-Final": index === count - 1 ? "1" : "0",
+                    }
+                  : {}),
+                "X-Name": encodeURIComponent(file?.name || "message.txt"),
+                "X-Text": file ? "0" : "1",
+                "Content-Type": "application/octet-stream",
+              },
             },
-          },
-        );
+          );
+        for (let attempt = 0; ; attempt++) {
+          try {
+            receipt = await transmit();
+            break;
+          } catch (error) {
+            const status = error.response?.status;
+            if (
+              !hosted ||
+              attempt >= 2 ||
+              (status && status < 500 && status !== 409)
+            )
+              throw error;
+            await new Promise((resolve) =>
+              setTimeout(resolve, 500 * (attempt + 1)),
+            );
+          }
+        }
       }
+      setOutgoing({
+        ...draft,
+        id: receipt.id,
+        time: receipt.time || draft.time,
+      });
+    } catch (error) {
+      setOutgoing(null);
+      throw error;
     } finally {
       setPending(null);
     }
@@ -311,7 +362,6 @@ export default function Transfer() {
           files.
         </small>
       )}
-      {pending !== null && <small role="status">Uploading {pending}%</small>}
       {message && (
         <div className="roomNotice" role="status">
           {message}
@@ -326,6 +376,8 @@ export default function Transfer() {
           exit={exit}
           busy={busy}
           run={run}
+          outgoing={outgoing}
+          progress={pending}
           notify={M}
         >
           {composer}
@@ -436,7 +488,22 @@ export default function Transfer() {
     </div>
   );
 }
-function Room({ room, remember, exit, run, busy, notify, children }) {
+function mergeItems(previous, incoming) {
+  const byId = new Map(previous.map((item) => [item.id, item]));
+  for (const item of incoming) byId.set(item.id, item);
+  return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+function Room({
+  outgoing,
+  progress,
+  room,
+  remember,
+  exit,
+  run,
+  busy,
+  notify,
+  children,
+}) {
   const [items, I] = useState([]),
     [names, setNames] = useState({}),
     [draft, setDraft] = useState(null),
@@ -450,7 +517,7 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
       timer,
       after = 0;
     async function poll() {
-      let delay = hosted ? 3200 : 1600;
+      let delay = document.hidden ? 3500 : 650;
       try {
         const next = await post("status", { after }, room);
         if (!active) return;
@@ -462,7 +529,7 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
           after += next.items.length;
           if (next.items.some((i) => i.author === room.id))
             follow.current = true;
-          I((prev) => [...prev, ...next.items]);
+          I((prev) => mergeItems(prev, next.items));
         }
       } catch (e) {
         if (!active) return;
@@ -470,6 +537,7 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
           exit("This room has closed.");
           return;
         }
+        delay = 3500;
         O(true);
       }
       if (active) timer = setTimeout(poll, delay);
@@ -483,7 +551,7 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
   useEffect(() => {
     if (follow.current && stream.current)
       stream.current.scrollTop = stream.current.scrollHeight;
-  }, [items, filesOnly]);
+  }, [items, filesOnly, outgoing]);
   async function copy(value) {
     try {
       await navigator.clipboard.writeText(value);
@@ -515,7 +583,10 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
       setDraft(null);
     });
   }
-  const files = items.filter((i) => !i.text);
+  useEffect(() => {
+    if (outgoing?.id) I((prev) => mergeItems(prev, [outgoing]));
+  }, [outgoing]);
+  const files = items.filter((item) => !item.text);
   const visible = filesOnly ? files : items;
 
   return (
@@ -620,17 +691,18 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
                 el.scrollHeight - el.clientHeight - el.scrollTop < 50;
             }}
           >
-            {!visible.length && (
-              <div className="chatEmpty">
-                <Art />
-                <h3>{filesOnly ? "No files yet" : "Your room is open"}</h3>
-                <p>
-                  {filesOnly
-                    ? "Attach a file below."
-                    : "Share the code above. You can send the first message now."}
-                </p>
-              </div>
-            )}
+            {!visible.length &&
+              (!outgoing || outgoing.id || (filesOnly && outgoing.text)) && (
+                <div className="chatEmpty">
+                  <Art />
+                  <h3>{filesOnly ? "No files yet" : "Your room is open"}</h3>
+                  <p>
+                    {filesOnly
+                      ? "Attach a file below."
+                      : "Share the code above. You can send the first message now."}
+                  </p>
+                </div>
+              )}
             {visible.map((item) => (
               <article
                 key={item.id}
@@ -666,6 +738,22 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
                 </div>
               </article>
             ))}
+            {outgoing && !outgoing.id && (!filesOnly || !outgoing.text) && (
+              <article className="bubble mine" role="status">
+                <small>
+                  {outgoing.text
+                    ? "Sending..."
+                    : progress === 100
+                      ? "Saving file..."
+                      : "Uploading " + (progress || 0) + "%"}
+                </small>
+                {outgoing.body !== undefined ? (
+                  <pre>{outgoing.body}</pre>
+                ) : (
+                  <b>{outgoing.name}</b>
+                )}
+              </article>
+            )}
           </div>
           {filesOnly && <small>Text messages appear under All activity.</small>}
           {children}
