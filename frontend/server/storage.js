@@ -8,7 +8,11 @@ export function fail(status, message) {
 }
 export const options = { access: "private", useCache: false };
 export async function read(path) {
-  const result = await get(path, options);
+  // Preserve the original Blob ETag for conditional writes and deletes.
+  const result = await get(path, {
+    ...options,
+    headers: { "Accept-Encoding": "identity" },
+  });
   if (!result) return null;
   return {
     value: await new Response(result.stream).json(),
@@ -43,6 +47,7 @@ export async function change(path, fn) {
       return reply;
     } catch (e) {
       if (e.safeStatus !== 409 || attempt === 3) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** attempt));
     }
   }
 }

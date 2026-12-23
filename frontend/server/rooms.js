@@ -43,7 +43,6 @@ r.post("/create", async (req, res) => {
     members: { [digest(token)]: { id: 1, seen: Date.now() } },
     names: {},
     items: [],
-    tickets: {},
   });
   res.json({ code, token, id: 1, host: true });
 });
@@ -66,13 +65,13 @@ r.get("/download/:ticket", async (req, res) => {
     .string()
     .regex(/^[A-Z0-9]{5}-[a-f0-9]{64}$/)
     .parse(req.params.ticket);
-  const item = await change(key(ticket.slice(0, 5)), (room) => {
-    const hash = digest(ticket),
-      grant = room.tickets[hash];
-    if (!grant || !room.members[grant.member]) fail(404, "Unavailable");
-    delete room.tickets[hash];
-    return room.items[grant.id - 1];
-  });
+  const room = (await read(key(ticket.slice(0, 5))))?.value;
+  if (!room) fail(404, "Unavailable");
+  const path = "files/" + room.group + "/tickets/" + digest(ticket);
+  const grant = await read(path);
+  if (!grant || !room.members[grant.value.member]) fail(404, "Unavailable");
+  await del(path, { ifMatch: grant.etag });
+  const item = room.items[grant.value.id - 1];
   res.attachment(item.name).type("application/octet-stream");
   async function* data() {
     if (item.body !== undefined) {
@@ -271,9 +270,12 @@ r.post(
 r.post("/download", async (req, res) => {
   const id = z.int().positive().parse(req.body?.id);
   const ticket = req.code + "-" + nonce();
-  await req.modify((room) => {
-    if (!room.items[id - 1]) fail(404, "File unavailable");
-    room.tickets[digest(ticket)] = { id, member: req.memberKey };
+  const room = (await read(req.pathKey))?.value;
+  req.verify(room);
+  if (!room.items[id - 1]) fail(404, "File unavailable");
+  await write("files/" + room.group + "/tickets/" + digest(ticket), {
+    id,
+    member: req.memberKey,
   });
   res.json({ ticket });
 });

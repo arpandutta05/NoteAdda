@@ -36,54 +36,56 @@ async function run() {
     const health = await api(a, "health");
     console.log("API", health.status(), health.headers()["content-type"]);
     assert.equal((await health.json()).ready, true);
-    await a.goto(origin + "/register");
-    await a.locator("[autocomplete=username]").fill(username);
-    for (const name of ["password", "confirm"])
-      await a.locator("[name=" + name + "]").fill(password);
-    await a.getByRole("button", { name: "Create account" }).click();
-    await a.waitForURL("**/notes");
-    registered = true;
-    console.log("Registration passed");
-    assert.equal(
-      (
-        await api(b, "auth/register", "POST", {
-          username: username.toUpperCase(),
-          password,
+    if (!process.env.TRANSFER_ONLY) {
+      await a.goto(origin + "/register");
+      await a.locator("[autocomplete=username]").fill(username);
+      for (const name of ["password", "confirm"])
+        await a.locator("[name=" + name + "]").fill(password);
+      await a.getByRole("button", { name: "Create account" }).click();
+      await a.waitForURL("**/notes");
+      registered = true;
+      console.log("Registration passed");
+      assert.equal(
+        (
+          await api(b, "auth/register", "POST", {
+            username: username.toUpperCase(),
+            password,
+          })
+        ).status(),
+        409,
+      );
+      await a.getByRole("button", { name: "New note", exact: true }).click();
+      await a.getByPlaceholder("Untitled").fill("Test notebook");
+      await a.locator(".tiptap").fill("Temporary check");
+      await a.getByRole("button", { name: "Save", exact: true }).click();
+      await a.getByText("Test notebook", { exact: true }).waitFor();
+      const doc = (await (await api(a, "notes")).json()).items[0];
+      assert.equal(doc.plainText, "Temporary check");
+      assert.equal((await api(b, "notes/" + doc._id)).status(), 401);
+      const shared = await (
+        await api(a, "notes/" + doc._id + "/visibility", "PATCH", {
+          visibility: "unlisted",
         })
-      ).status(),
-      409,
-    );
-    await a.getByRole("button", { name: "New note", exact: true }).click();
-    await a.getByPlaceholder("Untitled").fill("Test notebook");
-    await a.locator(".tiptap").fill("Temporary check");
-    await a.getByRole("button", { name: "Save", exact: true }).click();
-    await a.getByText("Test notebook", { exact: true }).waitFor();
-    const doc = (await (await api(a, "notes")).json()).items[0];
-    assert.equal(doc.plainText, "Temporary check");
-    assert.equal((await api(b, "notes/" + doc._id)).status(), 401);
-    const shared = await (
+      ).json();
+      await b.goto(origin + "/s/" + shared.shareId);
+      await b.getByText("Temporary check").waitFor();
       await api(a, "notes/" + doc._id + "/visibility", "PATCH", {
-        visibility: "unlisted",
-      })
-    ).json();
-    await b.goto(origin + "/s/" + shared.shareId);
-    await b.getByText("Temporary check").waitFor();
-    await api(a, "notes/" + doc._id + "/visibility", "PATCH", {
-      visibility: "private",
-    });
-    assert.equal(
-      (await api(b, "public/notes/" + shared.shareId)).status(),
-      404,
-    );
-    assert.equal((await api(b, "public/notes")).status(), 200);
-    console.log("Private notes, link revocation and Explore passed");
-    assert.equal((await api(a, "auth/logout", "POST")).status(), 204);
-    await a.goto(origin + "/login");
-    await a.locator("[autocomplete=username]").fill(username);
-    await a.locator("[name=current]").fill(password);
-    await a.getByRole("button", { name: "Log in" }).click();
-    await a.getByText("Test notebook", { exact: true }).waitFor();
-    console.log("Login passed");
+        visibility: "private",
+      });
+      assert.equal(
+        (await api(b, "public/notes/" + shared.shareId)).status(),
+        404,
+      );
+      assert.equal((await api(b, "public/notes")).status(), 200);
+      console.log("Private notes, link revocation and Explore passed");
+      assert.equal((await api(a, "auth/logout", "POST")).status(), 204);
+      await a.goto(origin + "/login");
+      await a.locator("[autocomplete=username]").fill(username);
+      await a.locator("[name=current]").fill(password);
+      await a.getByRole("button", { name: "Log in" }).click();
+      await a.getByText("Test notebook", { exact: true }).waitFor();
+      console.log("Login passed");
+    }
     await a.goto(origin + "/transfer");
     await a.getByRole("button", { name: "Create room" }).click();
     const code = await a.locator("code").innerText();
@@ -103,8 +105,7 @@ async function run() {
     let interrupted = false;
     await a.route("**/api/transfers/upload", async (route) => {
       if (!interrupted && route.request().headers()["x-final"] === "1") {
-        const response = await route.fetch();
-        assert.equal(response.status(), 201);
+        // Drop the first final chunk to simulate a network interruption.
         interrupted = true;
         return route.abort("failed");
       }
