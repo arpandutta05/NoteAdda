@@ -1,0 +1,32 @@
+{
+    "name": "notepad",
+    "version": "1.0.0",
+    "main": "server.js",
+    "scripts": {
+        "test": "node --test",
+        "start": "node server.js",
+        "local": "node local.js"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "dependencies": {
+        "bcryptjs": "^3.0.3",
+        "cookie-parser": "^1.4.7",
+        "cors": "^2.8.6",
+        "dotenv": "^16.6.1",
+        "express": "^5.3.0",
+        "express-rate-limit": "^8.7.6",
+        "he": "^2.0.0",
+        "helmet": "^9.0.0",
+        "jsonwebtoken": "^9.0.3",
+        "mongoose": "^9.13.6",
+        "sanitize-html": "^2.19.0",
+        "zod": "^4.6.7"
+    },
+    "description": "",
+    "devDependencies": {
+        "mongodb-memory-server-core": "^12.1.0",
+        "supertest": "^7.3.2"
+    }
+}

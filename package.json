@@ -1,0 +1,22 @@
+{
+    "name": "notepad",
+    "version": "1.0.0",
+    "scripts": {
+        "test": "npm --prefix backend test",
+        "lint": "eslint frontend/src backend",
+        "build": "npm --prefix frontend run build",
+        "smoke": "node backend/tests/browser.cjs",
+        "nearby": "npm run build && node backend/nearby.js"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "description": "",
+    "devDependencies": {
+        "eslint": "^9.39.5",
+        "eslint-plugin-react": "^7.37.5",
+        "globals": "^17.15.1",
+        "playwright": "^1.66.1",
+        "prettier": "^3.10.3"
+    }
+}

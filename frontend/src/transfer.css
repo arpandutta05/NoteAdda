@@ -1,0 +1,483 @@
+main:has(> .transferPage) {
+  width: calc(100% - 2 * var(--gutter));
+  display: flex;
+}
+.transferPage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px 0 30px;
+  min-width: 0;
+  --edge: 1px solid var(--line);
+}
+.transferPage h1 {
+  font:
+    800 clamp(26px, 2.4vw, 38px)/1.2 "Manrope Variable",
+    sans-serif;
+  letter-spacing: -1.3px;
+  margin: 0;
+}
+.transferPage h2 {
+  font-size: clamp(24px, 2vw, 32px);
+  margin: 14px 0 4px;
+}
+.transferPage p {
+  color: var(--dim);
+  margin: 4px 0 0;
+}
+.transferTitle,
+.roomHeading,
+.roomHeading > div,
+.roomKey,
+.roomActions,
+.attachment,
+.roomFacts > div,
+.online,
+.countdown,
+.roomNotice,
+.chatTabs,
+.roomDetails h3,
+.memberList > div,
+.bubble > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.transferTitle,
+.roomHeading,
+.roomActions,
+.roomNotice {
+  justify-content: space-between;
+}
+.online,
+.countdown,
+.roomKey,
+.roomNotice {
+  background: var(--soft);
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.roomNotice {
+  padding: 4px 12px;
+}
+.lobby,
+.roomFacts,
+.roomGrid {
+  display: grid;
+  gap: 20px;
+}
+.lobby {
+  grid-template-columns: 1.15fr 1fr;
+  flex: 1;
+}
+.lobby section,
+.conversation,
+.roomDetails {
+  min-width: 0;
+  border: var(--edge);
+  border-radius: 18px;
+  padding: clamp(22px, 3vw, 52px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--paper);
+}
+.lobby .joinRoom {
+  background: #c4e9d9;
+  color: #16372e;
+  --dim: #35574e;
+  align-items: center;
+  text-align: center;
+  background-image: radial-gradient(#24544722 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.roomArt {
+  width: min(100%, 410px);
+  max-height: 165px;
+  align-self: center;
+}
+.roomBadge {
+  width: 48px;
+  height: 48px;
+  background: #ffdabf;
+  color: #873b23;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+}
+.joinRoom form {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: min(100%, 460px);
+  margin-top: 24px;
+}
+.joinRoom input {
+  flex: 1;
+  min-width: 156px;
+  letter-spacing: 0.24em;
+  font: 800 22px monospace;
+  text-align: center;
+  color: #16372e;
+  background: #fffef7;
+  border: 1px solid #7ca795;
+}
+.joinRoom button.primary {
+  background: #184e40;
+  flex: 1;
+  white-space: nowrap;
+}
+.composer {
+  gap: 14px;
+  margin-top: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer textarea,
+.attachment {
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+  background: var(--bg);
+  border: 1px dashed var(--dim);
+  padding: 16px;
+  border-radius: 12px;
+  width: 100%;
+  min-height: 110px;
+}
+.attachment span,
+.fileList span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.attachment small,
+.fileList small {
+  display: block;
+}
+.roomActions .attach {
+  border: var(--edge);
+  padding: 11px 16px;
+}
+.roomFacts {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+  padding: 8px 0;
+}
+.roomFacts > div {
+  color: var(--dim);
+  font-size: 14px;
+  gap: 16px;
+}
+.roomFacts svg {
+  color: var(--red);
+  flex: none;
+}
+.roomFacts b {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+}
+.roomGrid {
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 24vw, 390px);
+  height: clamp(520px, calc(100dvh - 240px), 1200px);
+  flex: 1 0 auto;
+}
+.roomHeading,
+.roomHeading > div,
+.roomActions {
+  flex-wrap: wrap;
+}
+.roomHeading > div {
+  gap: 18px;
+}
+.roomKey {
+  gap: 6px;
+  padding: 2px 6px 2px 16px;
+}
+.roomKey code {
+  font: 800 23px monospace;
+  letter-spacing: 0.15em;
+  user-select: all;
+}
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+.conversation,
+.roomDetails {
+  justify-content: flex-start;
+  padding: 18px;
+  min-height: 0;
+}
+.chatTabs {
+  padding-bottom: 12px;
+  gap: 6px;
+}
+.chatTabs small {
+  margin-left: auto;
+}
+.chatLog {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  overflow: auto;
+  background: radial-gradient(var(--line) 1px, transparent 1.3px) center/19px
+    19px var(--bg);
+  border-radius: 12px;
+}
+.chatEmpty {
+  margin: auto;
+  text-align: center;
+}
+.chatEmpty .roomArt {
+  background: #c4e9d9;
+  border-radius: 18px;
+  max-width: 240px;
+}
+.chatEmpty h3 {
+  margin: 12px 0 0;
+}
+.bubble {
+  align-self: flex-start;
+  max-width: 80%;
+  background: var(--soft);
+  border-radius: 4px 16px 16px;
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+}
+.bubble.mine {
+  align-self: flex-end;
+  border-radius: 16px 4px 16px 16px;
+  background: #c4e9d9;
+  color: #14392f;
+  --dim: #305347;
+  --soft: #ffffff80;
+}
+.bubble small {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+.bubble pre {
+  font: inherit;
+  background: none;
+  padding: 0;
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.bubble > div {
+  justify-content: flex-end;
+  gap: 0;
+}
+.bubble button[title] {
+  padding: 5px;
+}
+.connected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.connected textarea,
+.connected .attachment {
+  min-height: 54px;
+  height: 60px;
+  max-height: 130px;
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 8px 12px;
+  border: var(--edge);
+}
+.connected .roomActions {
+  gap: 8px;
+}
+.roomDetails {
+  gap: 14px;
+  overflow: auto;
+}
+.roomDetails h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.memberList,
+.fileList {
+  overflow: auto;
+  flex: 1;
+  min-height: 85px;
+}
+.memberList > div {
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.memberList span {
+  display: grid;
+  place-items: center;
+  background: #ffdd8b;
+  color: #243830;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+.memberList > div:nth-child(even) span {
+  background: #c7b7fe;
+}
+.memberList > div:nth-child(3n) span {
+  background: #a6daff;
+}
+.fileList button {
+  width: 100%;
+  padding: 8px;
+  font-size: 14px;
+}
+@media (max-width: 1050px) {
+  .connected {
+    display: grid;
+  }
+  .roomFacts {
+    gap: 12px;
+  }
+  .lobby {
+    grid-template-columns: 1fr 1fr;
+  }
+  .roomActions {
+    gap: 6px;
+  }
+  .roomActions button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .transferPage {
+    padding: 16px 0;
+    gap: 14px;
+  }
+  .lobby,
+  .roomFacts,
+  .roomGrid {
+    grid-template-columns: 1fr;
+  }
+  .transferTitle {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .lobby {
+    gap: 12px;
+  }
+  .lobby section {
+    padding: 18px;
+  }
+  .roomBadge {
+    display: none;
+  }
+  .transferPage h2 {
+    margin-top: 0;
+  }
+  .joinRoom .roomArt {
+    width: 170px;
+  }
+  .joinRoom form,
+  .composer {
+    margin-top: 12px;
+  }
+  .roomFacts {
+    padding: 8px;
+  }
+  .roomGrid {
+    height: auto;
+    grid-template-rows: max(465px, calc(100dvh - 220px)) auto;
+    gap: 12px;
+  }
+  .roomHeading > div {
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+  }
+  .roomHeading h1 {
+    font-size: 22px;
+  }
+  .roomHeading {
+    gap: 4px;
+  }
+  .conversation {
+    padding: 10px;
+  }
+  .roomDetails {
+    max-height: 440px;
+  }
+  .chatTabs button,
+  .roomActions button,
+  .roomHeading button {
+    padding: 9px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .chatLog {
+    padding: 10px;
+  }
+  .bubble {
+    max-width: 94%;
+  }
+  .roomKey code {
+    font-size: 19px;
+  }
+  .roomKey button[title] {
+    padding: 6px;
+  }
+  .countdown {
+    font-size: 13px;
+  }
+  .roomActions .attach {
+    padding: 9px;
+  }
+  .roomActions button.primary {
+    padding: 10px 14px;
+  }
+}
+
+.roomNameForm {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--paper);
+  border: var(--edge);
+  border-radius: 12px;
+  padding: 14px;
+}
+.roomNameForm label {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.roomNameForm input {
+  display: block;
+  margin-top: 4px;
+}
+.roomNameForm small {
+  flex-basis: 100%;
+}
+.memberList bdi {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.memberList span {
+  flex: none;
+}
+.roomHeading .changeName {
+  background: var(--soft);
+}
+@media (max-width: 800px) {
+  .roomHeading > div {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .roomHeading .changeName {
+    font-size: 12px;
+  }
+}
