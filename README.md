@@ -147,3 +147,11 @@ Read-only link creates a fixed copy for a device note (up to 5,700 UTF-8 bytes i
 Select a colored plus to create a note. Drag a paper or tap its four-arrow button and then a destination. Focus the move button and press the arrow keys for small adjustments, or Shift plus an arrow for larger steps. Tap the body to edit. Tidy up arranges the displayed notes into rows if they overlap. Positions are stored in this browser for each workspace and column count. They do not sync between devices. Sorting switches to the ordered list view.
 
 With the local frontend running, run node backend/tests/board.cjs to check dragging, tap placement, reload persistence and mobile layout in an isolated Edge profile.
+
+### Hosted NoteAdda
+
+The [public site](https://noteadda.vercel.app) uses the frontend directory as its Vercel project root. Set VITE_API_URL to /api at build time, configure a private Blob store with BLOB_READ_WRITE_TOKEN and set a random JWT_SECRET on the server. Keep both secrets out of Vite variables and source control. The function in frontend/api uses frontend/server for accounts, notes and rooms. Its data is separate from the local backend. Device notes remain in the originating browser.
+
+Uploads use 3 MiB chunks. Hosting quotas apply and abandoned rooms consume storage until closed. Monitor usage, especially during active polling. Presence and request counters are per function instance.
+
+With Edge and the backend test dependencies installed, run `node backend/tests/hosted.cjs https://noteadda.vercel.app` to exercise the live site. This creates a temporary account and room and attempts to remove both on exit.

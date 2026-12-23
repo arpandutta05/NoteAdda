@@ -133,7 +133,7 @@ const pages = {
   ],
   privacy: [
     "Privacy policy",
-    "Device notes stay in this browser unless you share a copy. Snapshot links contain the note and cannot be revoked. Transfer shows an anonymous count of open transfer tabs. Room files and text stay on the server until the host ends the room. Host access is saved in this browser profile. We store your username, optional profile information, hashed password, preferences and notes in MongoDB to provide your workspace. A session cookie signs you in. This browser stores theme choices. Public notes display your username. Anyone with an unlisted link can read that note and see your username. Change visibility to revoke access. Trash is retained until permanently deleted. Deleting your account removes your records from the active database. Copies made by readers may remain.",
+    "Device notes stay in this browser unless you share a copy. Snapshot links contain the note and cannot be revoked. Transfer shows an anonymous count of open transfer tabs. Room files and text stay on the server until the host ends the room. Host access is saved in this browser profile. We store your username, optional profile information, hashed password, preferences and notes in private server storage to provide your workspace. A session cookie signs you in. This browser stores theme choices. Public notes display your username. Anyone with an unlisted link can read that note and see your username. Change visibility to revoke access. Trash is retained until permanently deleted. Deleting your account removes your records from the active database. Copies made by readers may remain.",
   ],
   terms: [
     "Terms and conditions",

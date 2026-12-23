@@ -1,5 +1,36 @@
-import sanitize from "sanitize-html";import he from "he";const {decode}=he;
-import {z} from "zod";
+import { unified } from "unified";
+import parse from "rehype-parse";
+import sanitize from "rehype-sanitize";
+import stringify from "rehype-stringify";
+const alignment = [
+  ["style", /^text-align:\s*(?:center|left|right|justify);?$/],
+];
+const cleaner = unified()
+  .use(parse, { fragment: true })
+  .use(sanitize, {
+    tagNames:
+      "p br h1 h2 h3 h4 h5 h6 strong em u s ol ul li a pre code blockquote label input span div hr".split(
+        " ",
+      ),
+    attributes: {
+      p: alignment,
+      h1: alignment,
+      h2: alignment,
+      h3: alignment,
+      a: ["href"],
+      ol: ["start"],
+      ul: ["dataType"],
+      li: ["dataType", "dataChecked"],
+      input: ["checked"],
+    },
+    required: { input: { type: "checkbox", disabled: true } },
+    protocols: { href: ["https", "http", "mailto"] },
+    strip: ["script", "style", "iframe", "object", "svg", "math", "template"],
+  })
+  .use(stringify);
+import { decode } from "he";
+
+import { z } from "zod";
 const username = z
   .string()
   .trim()
@@ -45,51 +76,12 @@ const note = z
     isArchived: z.boolean(),
   })
   .partial();
-export  {
-  z,
-  username,
-  password,
-  credentials,
-  profile,
-  preferences,
-  note,
-};
+export { z, username, password, credentials, profile, preferences, note };
 
 export function fields(body) {
   const data = note.parse(body);
   if (data.content !== undefined) {
-    data.content = sanitize(data.content, {
-      allowedTags:
-        "p br h1 h2 h3 h4 h5 h6 strong em u s ol ul li a pre code blockquote label input span div hr".split(
-          " ",
-        ),
-      allowedAttributes: {
-        a: ["href"],
-        ul: ["data-type"],
-        li: ["data-type", "data-checked"],
-        input: ["type", "checked", "disabled"],
-        ol: ["start"],
-        p: ["style"],
-        h1: ["style"],
-        h2: ["style"],
-        h3: ["style"],
-      },
-      allowedStyles: {
-        "*": { "text-align": [/^(left|right|center|justify)$/] },
-      },
-      allowedSchemes: ["http", "https", "mailto"],
-      allowProtocolRelative: false,
-      transformTags: {
-        input: (_, a) => ({
-          tagName: "input",
-          attribs: {
-            type: "checkbox",
-            disabled: "disabled",
-            ...("checked" in a ? { checked: "checked" } : {}),
-          },
-        }),
-      },
-    });
+    data.content = String(cleaner.processSync(data.content));
     data.plainText = decode(
       data.content
         .replace(/<\/(p|li|h[1-6]|pre)>|<br\s*\/?>/g, "\n")

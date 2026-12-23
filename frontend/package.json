@@ -25,8 +25,11 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
-    "sanitize-html": "^2.19.0",
+    "rehype-parse": "^9.0.1",
+    "rehype-sanitize": "^6.0.0",
+    "rehype-stringify": "^10.0.1",
     "turndown": "^7.2.5",
+    "unified": "^11.0.5",
     "zod": "^4.6.7"
   },
   "type": "module",

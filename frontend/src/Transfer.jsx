@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { deviceOnly, ServiceNotice, api, Icon } from "./ui";
 import "./transfer.css";
+const hosted =
+  import.meta.env.VITE_API_URL === "/api" && location.pathname !== "/nearby";
 const root = "/transfers/",
   storage = "notefolio:room:" + location.pathname,
   nearby = location.pathname === "/nearby";
@@ -253,19 +255,37 @@ export default function Transfer() {
     if (!file && !text.trim()) return;
     setPending(0);
     try {
-      await post("upload", blob, current, {
-        timeout: 0,
-        onUploadProgress: (e) =>
-          setPending(
-            Math.round((100 * e.loaded) / (e.total || blob.size || 1)),
-          ),
-        headers: {
-          ...headers(current),
-          "X-Name": encodeURIComponent(file?.name || "message.txt"),
-          "X-Text": file ? "0" : "1",
-          "Content-Type": "application/octet-stream",
-        },
-      });
+      const chunkSize = hosted ? 3 * 1024 * 1024 : Math.max(1, blob.size);
+      const upload = hosted ? crypto.randomUUID() : "";
+      const count = Math.max(1, Math.ceil(blob.size / chunkSize));
+      for (let index = 0; index < count; index++) {
+        const offset = index * chunkSize;
+        await post(
+          "upload",
+          hosted ? blob.slice(offset, offset + chunkSize) : blob,
+          current,
+          {
+            timeout: 0,
+            onUploadProgress: (e) =>
+              setPending(
+                Math.round((100 * (offset + e.loaded)) / (blob.size || 1)),
+              ),
+            headers: {
+              ...headers(current),
+              ...(hosted
+                ? {
+                    "X-Upload": upload,
+                    "X-Part": String(index),
+                    "X-Final": index === count - 1 ? "1" : "0",
+                  }
+                : {}),
+              "X-Name": encodeURIComponent(file?.name || "message.txt"),
+              "X-Text": file ? "0" : "1",
+              "Content-Type": "application/octet-stream",
+            },
+          },
+        );
+      }
     } finally {
       setPending(null);
     }
@@ -430,7 +450,7 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
       timer,
       after = 0;
     async function poll() {
-      let delay = 1600;
+      let delay = hosted ? 3200 : 1600;
       try {
         const next = await post("status", { after }, room);
         if (!active) return;
@@ -483,7 +503,7 @@ function Room({ room, remember, exit, run, busy, notify, children }) {
   function label(id) {
     const role = name(id);
     return (
-      (names[id] ? names[id] + " ? " + role : role) +
+      (names[id] ? names[id] + " / " + role : role) +
       (id === room.id ? " (you)" : "")
     );
   }
