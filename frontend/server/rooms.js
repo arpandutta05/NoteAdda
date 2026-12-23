@@ -1,0 +1,137 @@
+import express from 'express'
+import {randomInt} from 'node:crypto'
+import {Readable} from 'node:stream'
+import {pipeline} from 'node:stream/promises'
+import {z} from 'zod'
+import {read,write,change,nonce,digest,del,get,put,options,paths,fail} from './storage.js'
+const r=express.Router()
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const key=code=>'rooms/'+code+'.json'
+const presence=new Map()
+function recent(id){
+ const now=Date.now()
+ for(const [k,t] of presence)if(now-t>20000)presence.delete(k)
+ if(id)presence.set(id,now)
+}
+r.post('/presence',(req,res)=>{
+ recent('tab:'+z.uuid().parse(req.body?.id))
+ res.json({others:[...presence.keys()].filter(k=>k.startsWith('tab:')).length-1})
+})
+r.post('/create',async(req,res)=>{
+ const code=Array.from({length:5},()=>alphabet[randomInt(alphabet.length)]).join('')
+ const token=nonce()
+ await write(key(code),{group:nonce(),serial:1,members:{[digest(token)]:{id:1,seen:Date.now()}},names:{},items:[],tickets:{}})
+ res.json({code,token,id:1,host:true})
+})
+r.post('/join',async(req,res)=>{
+ const code=z.string().trim().toUpperCase().regex(/^[A-Z0-9]{5}$/).parse(req.body?.code)
+ const token=nonce()
+ const id=await change(key(code),room=>{
+ room.members[digest(token)]={id:++room.serial,seen:Date.now()}
+ return room.serial
+ })
+ res.json({code,token,id,host:false})
+})
+r.get('/download/:ticket',async(req,res)=>{
+ const ticket=z.string().regex(/^[A-Z0-9]{5}-[a-f0-9]{64}$/).parse(req.params.ticket)
+ const item=await change(key(ticket.slice(0,5)),room=>{
+ const hash=digest(ticket),grant=room.tickets[hash]
+ if(!grant||!room.members[grant.member])fail(404,'Unavailable')
+ delete room.tickets[hash]
+ return room.items[grant.id-1]
+ })
+ res.attachment(item.name).type('application/octet-stream')
+ async function* data(){
+ if(item.body!==undefined){yield Buffer.from(item.body);return}
+ for(const part of item.parts){
+ const result=await get(part,options)
+ if(!result)fail(404,'File unavailable')
+ yield* result.stream
+ }
+ }
+ await pipeline(Readable.from(data()),res)
+})
+r.use((req,res,next)=>{
+ const code=z.string().regex(/^[A-Z0-9]{5}$/).parse(req.get('X-Code'))
+ const hash=digest(z.string().regex(/^[a-f0-9]{64}$/).parse(req.get('X-Transfer')))
+ req.pathKey=key(code)
+ req.memberKey=hash
+ req.code=code
+ req.verify=room=>{
+ const m=room?.members[hash]
+ if(!m)fail(404,'Room unavailable')
+ recent(hash)
+ return m
+ }
+ req.modify=fn=>change(req.pathKey,room=>{
+ const m=req.verify(room);m.seen=Date.now();return fn(room,m)
+ })
+ next()
+})
+r.post('/status',async(req,res)=>{
+ const after=z.int().min(0).parse(req.body?.after??0)
+ const room=(await read(req.pathKey))?.value
+ req.verify(room)
+ const members=Object.entries(room.members).filter(([k,m])=>presence.has(k)||m.seen>Date.now()-20000).map(([,m])=>m.id)
+ const items=room.items.slice(after,after+50).map(({id,author,name,time,text,body,size})=>({id,author,name,time,text,body,size}))
+ res.json({members,items,names:room.names,more:room.items.length>after+50})
+})
+r.post('/name',async(req,res)=>{
+ const name=z.string().trim().max(40).regex(/^[^\p{Cc}\p{Cf}]*$/u).parse(req.body?.name)
+ await req.modify((room,m)=>{room.names[m.id]=name})
+ res.json({name})
+})
+r.post('/leave',async(req,res)=>{
+ await req.modify((room,m)=>{if(m.id===1)fail(403,'Host must end room');delete room.members[req.memberKey]})
+ res.sendStatus(204)
+})
+r.post('/cancel',async(req,res)=>{
+ const doc=await read(req.pathKey)
+ if(req.verify(doc?.value).id!==1)fail(403,'Only the host can close the room')
+ await del(req.pathKey,{ifMatch:doc.etag})
+ const files=await paths('files/'+doc.value.group+'/')
+ if(files.length)await del(files)
+ res.sendStatus(204)
+})
+r.post('/upload',express.raw({type:'application/octet-stream',limit:'4mb'}),async(req,res)=>{
+ const room=(await read(req.pathKey))?.value
+ const member=req.verify(room)
+ if(!Buffer.isBuffer(req.body))fail(400,'Expected a file')
+ let filename
+ try{filename=decodeURIComponent(req.get('X-Name')||'')}catch{fail(400,'Invalid filename')}
+ const name=z.string().min(1).max(512).regex(/^[^/\\\p{Cc}\p{Cf}]+$/u).parse(filename)
+ const text=req.get('X-Text')==='1'
+ const upload=z.string().regex(/^[a-f0-9-]{36}$/).parse(req.get('X-Upload'))
+ const index=z.coerce.number().int().min(0).parse(req.get('X-Part'))
+ const last=req.get('X-Final')==='1'
+ const inline=text&&last&&!index&&req.body.length<=8192
+ const prefix='files/'+room.group+'/'+member.id+'/'+upload+'/'
+ const part=prefix+index
+ if(!inline)await put(part,req.body,{access:'private',addRandomSuffix:false,contentType:'application/octet-stream'})
+ try{
+ const result=await req.modify((current,m)=>{
+ current.uploads??={}
+ let pending=current.uploads[prefix]
+ if(!index)pending={size:0,parts:[]}
+ if(pending?.parts.length!==index)fail(409,'Upload interrupted')
+ pending.size+=req.body.length
+ if(!inline)pending.parts.push(part)
+ if(!last){current.uploads[prefix]=pending;return {pending:true}}
+ delete current.uploads[prefix]
+ const id=current.items.length+1
+ current.items.push({id,author:m.id,time:Date.now(),name,text,...pending,body:inline?req.body.toString('utf8'):undefined})
+ return {id}
+ })
+ res.status(201).json(result)
+ }catch(e){if(!inline)await del(part);throw e}
+})
+r.post('/download',async(req,res)=>{
+ const id=z.int().positive().parse(req.body?.id)
+ const ticket=req.code+'-'+nonce()
+ await req.modify(room=>{
+ if(!room.items[id-1])fail(404,'File unavailable')
+ room.tickets[digest(ticket)]={id,member:req.memberKey}
+ })
+ res.json({ticket})
+})
+export default r
