@@ -393,7 +393,7 @@ export default function Transfer() {
                   required
                   pattern="[A-Za-z0-9]{5}"
                   aria-label="Room code"
-                  placeholder="R0MI0"
+                  placeholder="R0M10"
                   autoComplete="off"
                   maxLength={5}
                   value={code}
