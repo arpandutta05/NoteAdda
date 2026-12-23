@@ -120,3 +120,45 @@ test("room history survives restart and former size, time and item caps", async 
     0,
   );
 });
+
+test("room inactivity is shared and status polling cannot renew it", async (t) => {
+  const fs = require("node:fs"),
+    path = require("node:path");
+  const dir = fs.mkdtempSync(
+    path.join(require("node:os").tmpdir(), "idle-room-"),
+  );
+  const app = require("../app")("unused", "http://localhost:5173", false, dir);
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  function post(route, room) {
+    const req = request(app)
+      .post("/api/transfers/" + route)
+      .set("X-Notepad", "1");
+    return room
+      ? req.set("X-Code", room.code).set("X-Transfer", room.token)
+      : req;
+  }
+  const host = (await post("create").expect(200)).body;
+  const join = () => post("join").send({ code: host.code });
+  const guest = (await join().expect(200)).body;
+  now += 29 * 60000;
+  await post("upload", guest)
+    .type("application/octet-stream")
+    .set("X-Name", "file.txt")
+    .send(Buffer.from("hello"))
+    .expect(201);
+  const { ticket } = (await post("download", guest).send({ id: 1 }).expect(200))
+    .body;
+  now += 30 * 60000 - 1;
+  await post("status", host).expect(200);
+  now++;
+  await post("status", guest).expect(404);
+  await join().expect(404);
+  await request(app)
+    .get("/api/transfers/download/" + ticket)
+    .expect(404);
+  assert.equal(
+    fs.readdirSync(dir).some((name) => name.endsWith(".bin")),
+    false,
+  );
+});

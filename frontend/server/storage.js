@@ -37,9 +37,9 @@ export async function write(path, value, etag) {
     throw e;
   }
 }
-export async function change(path, fn) {
+export async function change(path, fn, load = read) {
   for (let attempt = 0; attempt < 4; attempt++) {
-    const record = await read(path);
+    const record = await load(path);
     if (!record) fail(404, "Not found");
     const reply = fn(record.value);
     try {
@@ -61,4 +61,4 @@ export async function paths(prefix) {
   } while (cursor);
   return names;
 }
-export { del, put, get };
+export { del, put, get, list };

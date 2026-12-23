@@ -14,11 +14,60 @@ import {
   put,
   options,
   paths,
+  list,
   fail,
 } from "./storage.js";
 const r = express.Router();
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const key = (code) => "rooms/" + code + ".json";
+const idleMs = 30 * 60 * 1000;
+async function removeRoom(path, doc) {
+  await del(path, { ifMatch: doc.etag });
+  const files = await paths("files/" + doc.value.group + "/");
+  if (files.length) await del(files);
+}
+async function readRoom(path) {
+  const doc = await read(path);
+  if (!doc) return null;
+  const room = doc.value;
+  const last =
+    room.lastActive ??
+    Object.values(room.members).reduce((time, m) => Math.max(time, m.seen), 0);
+  if (Date.now() - last < idleMs) return doc;
+  await removeRoom(path, doc);
+  return null;
+}
+function updateRoom(path, fn) {
+  return change(
+    path,
+    (room) => {
+      const result = fn(room);
+      room.lastActive = Date.now();
+      return result;
+    },
+    readRoom,
+  );
+}
+// Clean up abandoned rooms even when their members never return.
+let nextSweep = 0;
+async function sweep() {
+  if (Date.now() < nextSweep) return;
+  nextSweep = Date.now() + 60000;
+  let cursor;
+  do {
+    const batch = await list({ prefix: "rooms/", cursor });
+    const expired = batch.blobs.filter(
+      (blob) => new Date(blob.uploadedAt).getTime() <= Date.now() - idleMs,
+    );
+    if (expired.length) {
+      await Promise.allSettled(
+        expired.slice(0, 8).map((blob) => readRoom(blob.pathname)),
+      );
+      return;
+    }
+    cursor = batch.hasMore ? batch.cursor : null;
+  } while (cursor);
+}
 const presence = new Map();
 function recent(id) {
   const now = Date.now();
@@ -32,6 +81,7 @@ r.post("/presence", (req, res) => {
   });
 });
 r.post("/create", async (req, res) => {
+  await sweep().catch(() => console.error("Room cleanup unavailable"));
   const code = Array.from(
     { length: 5 },
     () => alphabet[randomInt(alphabet.length)],
@@ -39,6 +89,7 @@ r.post("/create", async (req, res) => {
   const token = nonce();
   await write(key(code), {
     group: nonce(),
+    lastActive: Date.now(),
     serial: 1,
     members: { [digest(token)]: { id: 1, seen: Date.now() } },
     names: {},
@@ -54,7 +105,7 @@ r.post("/join", async (req, res) => {
     .regex(/^[A-Z0-9]{5}$/)
     .parse(req.body?.code);
   const token = nonce();
-  const id = await change(key(code), (room) => {
+  const id = await updateRoom(key(code), (room) => {
     room.members[digest(token)] = { id: ++room.serial, seen: Date.now() };
     return room.serial;
   });
@@ -65,7 +116,7 @@ r.get("/download/:ticket", async (req, res) => {
     .string()
     .regex(/^[A-Z0-9]{5}-[a-f0-9]{64}$/)
     .parse(req.params.ticket);
-  const room = (await read(key(ticket.slice(0, 5))))?.value;
+  const room = (await readRoom(key(ticket.slice(0, 5))))?.value;
   if (!room) fail(404, "Unavailable");
   const path = "files/" + room.group + "/tickets/" + digest(ticket);
   const grant = await read(path);
@@ -107,7 +158,7 @@ r.use((req, res, next) => {
     return m;
   };
   req.modify = (fn) =>
-    change(req.pathKey, (room) => {
+    updateRoom(req.pathKey, (room) => {
       const m = req.verify(room);
       m.seen = Date.now();
       return fn(room, m);
@@ -119,7 +170,7 @@ r.post("/status", async (req, res) => {
     .int()
     .min(0)
     .parse(req.body?.after ?? 0);
-  const room = (await read(req.pathKey))?.value;
+  const room = (await readRoom(req.pathKey))?.value;
   req.verify(room);
   const members = Object.entries(room.members)
     .filter(([k, m]) => presence.has(k) || m.seen > Date.now() - 20000)
@@ -162,12 +213,10 @@ r.post("/leave", async (req, res) => {
   res.sendStatus(204);
 });
 r.post("/cancel", async (req, res) => {
-  const doc = await read(req.pathKey);
+  const doc = await readRoom(req.pathKey);
   if (req.verify(doc?.value).id !== 1)
     fail(403, "Only the host can close the room");
-  await del(req.pathKey, { ifMatch: doc.etag });
-  const files = await paths("files/" + doc.value.group + "/");
-  if (files.length) await del(files);
+  await removeRoom(req.pathKey, doc);
   res.sendStatus(204);
 });
 r.post(
@@ -217,7 +266,7 @@ r.post(
       });
       return res.status(201).json(result);
     }
-    const room = (await read(req.pathKey))?.value;
+    const room = (await readRoom(req.pathKey))?.value;
     const member = req.verify(room);
     const completed = receipt(room, member);
     if (completed) return res.json(reply(completed));
@@ -270,10 +319,11 @@ r.post(
 r.post("/download", async (req, res) => {
   const id = z.int().positive().parse(req.body?.id);
   const ticket = req.code + "-" + nonce();
-  const room = (await read(req.pathKey))?.value;
-  req.verify(room);
-  if (!room.items[id - 1]) fail(404, "File unavailable");
-  await write("files/" + room.group + "/tickets/" + digest(ticket), {
+  const group = await req.modify((room) => {
+    if (!room.items[id - 1]) fail(404, "File unavailable");
+    return room.group;
+  });
+  await write("files/" + group + "/tickets/" + digest(ticket), {
     id,
     member: req.memberKey,
   });

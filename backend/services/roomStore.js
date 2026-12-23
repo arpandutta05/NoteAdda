@@ -17,6 +17,27 @@ module.exports = function roomStore(dir) {
  CREATE TABLE IF NOT EXISTS items (code TEXT REFERENCES rooms ON DELETE CASCADE, id INTEGER, author INTEGER, time INTEGER, name TEXT, size INTEGER, text INTEGER, file TEXT UNIQUE, PRIMARY KEY(code,id));
  `);
   const query = (sql) => db.prepare(sql);
+  const idleMs = 30 * 60 * 1000;
+  if (
+    !query("PRAGMA table_info(rooms)")
+      .all()
+      .some((c) => c.name === "lastActive")
+  ) {
+    db.exec("ALTER TABLE rooms ADD COLUMN lastActive INTEGER");
+    query(
+      "UPDATE rooms SET lastActive=COALESCE((SELECT MAX(seen) FROM members WHERE members.code=rooms.code),?)",
+    ).run(Date.now());
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS rooms_idle ON rooms(lastActive)");
+  function activity(code) {
+    query("UPDATE rooms SET lastActive=? WHERE code=?").run(Date.now(), code);
+  }
+  function expire() {
+    for (const { code } of query(
+      "SELECT code FROM rooms WHERE lastActive<=?",
+    ).all(Date.now() - idleMs))
+      end(code).catch(() => console.error("Expired room file cleanup failed"));
+  }
   const filePath = (file) => {
     if (!/^[0-9a-f]{64}$/.test(file)) throw Error("Invalid file identifier");
     return path.join(dir, file + ".bin");
@@ -40,6 +61,7 @@ module.exports = function roomStore(dir) {
         id,
         Date.now(),
       );
+      activity(code);
       db.exec("COMMIT");
       return { code, token: key, id, host: id === 1 };
     } catch (error) {
@@ -99,6 +121,8 @@ module.exports = function roomStore(dir) {
         "INSERT INTO room_names VALUES (?,?,?) ON CONFLICT(code,id) DO UPDATE SET displayName=excluded.displayName",
       ).run(code, id, value);
     },
+    activity,
+    expire,
     exists,
     getMember,
     enter,

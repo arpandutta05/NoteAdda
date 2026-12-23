@@ -18,6 +18,9 @@ module.exports = function transfers(directory) {
   });
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   function sweep() {
+    store.expire();
+    for (const [key, t] of tickets)
+      if (!store.exists(t.code)) tickets.delete(key);
     const now = Date.now();
     for (const [key, time] of presence) if (time <= now) presence.delete(key);
   }
@@ -89,6 +92,7 @@ module.exports = function transfers(directory) {
       return res
         .status(400)
         .json({ error: "Use up to 40 visible characters." });
+    store.activity(req.code);
     store.rename(req.code, req.member.id, parsed.data.name);
     res.json({ name: parsed.data.name });
   });
@@ -119,6 +123,7 @@ module.exports = function transfers(directory) {
       .min(1)
       .regex(/^[^/\\\p{Cc}\p{Cf}]+$/u)
       .parse(name);
+    store.activity(req.code);
     const file = store.token(),
       target = store.filePath(file);
     const output = fs.createWriteStream(target, { flags: "wx", mode: 0o600 });
@@ -131,6 +136,7 @@ module.exports = function transfers(directory) {
       await pipeline(req, output);
       const member = store.getMember(req.code, req.get("X-Transfer"));
       if (!member) return res.sendStatus(404);
+      store.activity(req.code);
       const item = store.add(req.code, {
         author: member.id,
         name,
@@ -152,6 +158,7 @@ module.exports = function transfers(directory) {
     const id = z.int().min(1).parse(req.body?.id);
     req.item = store.fileFor(req.code, id);
     if (!req.item) return res.sendStatus(404);
+    store.activity(req.code);
     next();
   }
   function send(req, res) {

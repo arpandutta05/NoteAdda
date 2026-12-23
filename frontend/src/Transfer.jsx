@@ -465,8 +465,8 @@ export default function Transfer() {
             <div>
               <InfinityIcon />
               <span>
-                <b>No countdown</b>Rooms and files stay until the host ends the
-                room.
+                <b>Automatic cleanup</b>Rooms close after 30 minutes of
+                inactivity.
               </span>
             </div>
             <div>
@@ -629,7 +629,7 @@ function Room({
       } catch (e) {
         if (!active) return;
         if (e.response?.status === 404) {
-          exit("This room has closed.");
+          exit("Room closed or expired after 30 minutes of inactivity.");
           return;
         }
         delay = 3500;
@@ -914,7 +914,8 @@ function Room({
           </div>
           <small>
             Anyone with the code can read and post. Only open files you trust.
-            Files stay until the host ends the room.
+            Rooms close after 30 minutes of inactivity or when the host ends
+            them.
           </small>
         </section>
       </div>
